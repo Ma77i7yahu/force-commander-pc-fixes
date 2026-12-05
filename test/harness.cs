@@ -27,7 +27,7 @@ class Harness {
     static void Check(string what, bool ok) { Console.WriteLine((ok ? "PASS " : "FAIL ") + what); if (ok) passes++; else fails++; }
     static string Md5(byte[] b) { using (var m = MD5.Create()) return BitConverter.ToString(m.ComputeHash(b)).Replace("-", "").ToLowerInvariant(); }
     static string Md5File(string f) { using (var m = MD5.Create()) using (var s = File.OpenRead(f)) return BitConverter.ToString(m.ComputeHash(s)).Replace("-", "").ToLowerInvariant(); }
-    static readonly string[] All = { "widescreen", "menus", "movement", "saves", "mines", "ai", "bldgs" };
+    static readonly string[] All = { "widescreen", "menus", "movement", "saves", "mines", "ai", "bldgs", "bhci" };
     static void Load(string d) { ((TextBox)Get("folder")).Text = d; Call("LoadFolder"); }
     static void Tick(params string[] on) {
         foreach (var k in All) if (!on.Contains(k)) Opt(k, false);
@@ -190,11 +190,12 @@ class Harness {
         for (int m = 0; m < 1 << All.Length; m++) {
             var on = All.Where((k, i) => (m >> i & 1) != 0).ToArray();
             if (on.Contains("menus") && !on.Contains("widescreen")) continue;
+            if (on.Contains("bhci") && !on.Contains("menus")) continue;
             Tick(on);
             var ex = BuildExe(); var rp = BuildRpk();
             combos++;
             bool ok = true;
-            foreach (var k in new[] { "widescreen", "menus", "movement", "saves" }) {
+            foreach (var k in new[] { "widescreen", "menus", "movement", "saves", "bhci" }) {
                 bool want = on.Contains(k);
                 ok &= want ? Matches(ex, k, "exe", exeStock) : Untouched(ex, k, "exe", exeStock);
             }
@@ -209,18 +210,18 @@ class Harness {
                 ok &= BitConverter.ToUInt32(rp, 0x10) == BitConverter.ToUInt32(rpkAll, 0x10);
             }
             // nothing ticked for a file = that file is exactly the original
-            if (!on.Any(k => k == "widescreen" || k == "menus" || k == "movement" || k == "saves")) ok &= Md5(ex) == Md5(exeStock);
+            if (!on.Any(k => k == "widescreen" || k == "menus" || k == "movement" || k == "saves" || k == "bhci")) ok &= Md5(ex) == Md5(exeStock);
             if (!on.Any(k => k == "saves" || k == "mines" || k == "ai")) ok &= Md5(rp) == Md5(rpkStock);
             if (!ok) { badCombos++; Console.WriteLine("  BAD: " + string.Join("+", on)); }
             if (seen.Add(Md5(ex))) { if (LoaderAccepts(ex, tmp)) loaderOk++; else { loaderBad++; Console.WriteLine("  LOADER REFUSED: " + string.Join("+", on)); } }
         }
         Check("all " + combos + " option combinations build as expected", badCombos == 0);
-        Check("Windows accepts all " + seen.Count + " different exes (" + loaderOk + " ok)", loaderBad == 0 && seen.Count == 12);
+        Check("Windows accepts all " + seen.Count + " different exes (" + loaderOk + " ok)", loaderBad == 0 && seen.Count == 16);
 
         // ---- 4. changing options on disk
         Console.WriteLine("--- changing options");
         Load(TD);
-        Tick("widescreen", "menus", "movement", "saves", "mines", "bldgs");   // AI off
+        Tick("widescreen", "menus", "movement", "saves", "mines", "bldgs", "bhci");   // AI off
         Install();
         Check("AI removed: rpk is back to stock size", new FileInfo(TP(@"forcecommand\fcv1p1.rpk")).Length == rpkStock.Length);
         Check("AI removed: rpk = tested mines + saves build", Md5File(TP(@"forcecommand\fcv1p1.rpk")) == Md5File(RP(@"forcecommand\fcv1p1_pre_ai.rpk")));
@@ -232,7 +233,7 @@ class Harness {
         Check("bldgs off: base archive stock again", Md5File(TP(@"forcecommand\forcecommand.rpk")) == baseStock);
         Check("detected: movement + AI only", All.All(k => On(k) == (k == "movement" || k == "ai")));
         var mv = File.ReadAllBytes(TP("focom.exe"));
-        Check("widescreen off: its code is gone", Untouched(mv, "widescreen", "exe", exeStock) && Untouched(mv, "menus", "exe", exeStock) && Untouched(mv, "saves", "exe", exeStock));
+        Check("widescreen off: its code is gone", Untouched(mv, "widescreen", "exe", exeStock) && Untouched(mv, "menus", "exe", exeStock) && Untouched(mv, "saves", "exe", exeStock) && Untouched(mv, "bhci", "exe", exeStock));
 
         Console.WriteLine("--- other screen shapes");
         Tick(All);
@@ -243,6 +244,8 @@ class Harness {
         float k3 = BitConverter.ToSingle(ul, a3), k2 = BitConverter.ToSingle(ul, a2);
         Check("2560x1080: 3D constant is (4/3)/aspect", Math.Abs(k3 - 0.5625f) < 1e-5);
         Check("2560x1080: 2D constant is twice that", Math.Abs(k2 - 1.125f) < 1e-5);
+        int ah = (int)PD.GetField("AspectHud").GetValue(null);
+        Check("2560x1080: HUD squeeze constant is (4/3)/aspect", Math.Abs(BitConverter.ToSingle(ul, ah) - 0.5625f) < 1e-5);
         Check("2560x1080: conf resolution written", File.ReadAllLines(TP("dgVoodoo.conf")).Any(l => l.Replace(" ", "") == "Resolution=h:2560,v:1080"));
         Check("2560x1080: Glide resolution left alone", File.ReadAllLines(TP("dgVoodoo.conf")).Count(l => l.Replace(" ", "").StartsWith("Resolution=h:2560")) == 1);
         Check("2560x1080: remembered on reload", ((ComboBox)Get("res")).Text.StartsWith("2560 x 1080"));
@@ -270,7 +273,7 @@ class Harness {
         string conf = TP("dgVoodoo.conf"), ddraw = TP("ddraw.dll");
         File.Move(ddraw, ddraw + ".x");
         Load(TD);
-        Check("no dgVoodoo: Display options off, others on", !On("widescreen") && !On("menus") && On("movement") && On("mines") && ((Button)Get("install")).Enabled);
+        Check("no dgVoodoo: Display options off, others on", !On("widescreen") && !On("menus") && !On("bhci") && On("movement") && On("mines") && ((Button)Get("install")).Enabled);
         Console.WriteLine("status: " + ((Label)Get("status")).Text);
         var noDg = BuildExe();
         Check("no dgVoodoo: exe has no widescreen", Untouched(noDg, "widescreen", "exe", exeStock));

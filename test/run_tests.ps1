@@ -1,7 +1,9 @@
 # Builds the harness, makes a throwaway copy of the original game files and runs every check.
-# The real game folder is only read.
+# $real is a folder laid out like the tested game folder (the tested files plus the backups the
+# installer makes); it is only read. Default: ..\fixture\Resource (copies, not the player's game).
+param([string]$real = (Join-Path $PSScriptRoot '..\fixture\Resource'))
 $ErrorActionPreference = 'Stop'
-$real = 'G:\Game Files\LucasArts\Star Wars Force Commander\Resource'
+$real = (Resolve-Path $real).Path
 $here = $PSScriptRoot
 $run  = Join-Path $here 'run\Resource'
 if (Test-Path (Join-Path $here 'run')) { Remove-Item (Join-Path $here 'run') -Recurse -Force -Confirm:$false }

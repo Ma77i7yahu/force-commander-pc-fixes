@@ -1,12 +1,12 @@
 # Star Wars: Force Commander (PC) – Mod Installer
 
-Optional fixes and improvements for **Star Wars: Force Commander** (PC, with the official 1.1 update): a widescreen 3D view with the menus kept at 4:3, Rebel mines that do damage again, a scrolling save list for all 32 slots, better unit movement around buildings, smarter computer-controlled units, and the Imperial hospital and repair bay from the first mission. Each option can be turned on or off on its own, and the installer keeps your original files so you can change or undo anything later.
+Optional fixes and improvements for **Star Wars: Force Commander** (PC, with the official 1.1 update): a widescreen 3D view with the menus kept at 4:3 and the HUD's pictures and text unstretched, Rebel mines that do damage again, a scrolling save list for all 32 slots, better unit movement around buildings, smarter computer-controlled units, and the Imperial hospital and repair bay from the first mission. Each option can be turned on or off on its own, and the installer keeps your original files so you can change or undo anything later.
 
 **This is a patch only.** No game files are included. You need your own copy of the game.
 
 ## Download
 
-Get `ForceCommanderMods-v1.0.zip` from the [**Releases**](https://github.com/Ma77i7yahu/force-commander-pc-fixes/releases/latest) page. It holds the installer and its README and `PATCHES.txt`. `SHA256SUMS.txt` on the release page lets you check your download.
+Get `ForceCommanderMods-v1.1.zip` from the [**Releases**](https://github.com/Ma77i7yahu/force-commander-pc-fixes/releases/latest) page. It holds the installer and its README and `PATCHES.txt`. `SHA256SUMS.txt` on the release page lets you check your download.
 
 Full instructions, requirements and troubleshooting: [docs/README-installer.md](docs/README-installer.md).
 
@@ -16,6 +16,7 @@ Full instructions, requirements and troubleshooting: [docs/README-installer.md](
 |---|---|
 | Widescreen 3D view | Tested at 1920x1080 |
 | Keep menus in 4:3 | Tested at 1920x1080 |
+| Unstretched HUD pictures and text | Tested at 1920x1080 |
 | Fix Rebel mines doing no damage | Tested |
 | Scrolling save list | Tested |
 | Better unit movement around buildings | Tested in both campaigns |
@@ -28,7 +29,7 @@ The installer needs the full CD install with the official 1.1 update (`Resource\
 
 - `docs/README-installer.md`: the README that comes with the installer.
 - `PATCHES.txt`: every byte the installer changes, with its address and disassembly.
-- `src/`: the installer's C# source and the patch tools. See [BUILDING.md](BUILDING.md).
+- `src/`: the installer's C# source, the patch tools and the HUD patch's assembly source (`bhci.s`). See [BUILDING.md](BUILDING.md).
 - `test/`: the test harness used to check the installer's output.
 
 ## Licence

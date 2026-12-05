@@ -3,7 +3,7 @@
 #
 # Inputs (all in the game's Resource folder):
 #   focom_original.exe                  untouched 1.1 exe
-#   focom.exe                           tested build, every exe option on (path10 + saves + menus)
+#   focom.exe                           tested build, every exe option on (path10 + saves + menus + bhci)
 #   focom_pre_avoidfix.exe              stock + widescreen only (used to prove the group split)
 #   forcecommand\fcv1p1_original.rpk    untouched 1.1 patch archive
 #   forcecommand\fcv1p1.rpk             tested build (mines + save slots + AI v14)
@@ -45,22 +45,25 @@ stock = rd(R, 'focom_original.exe')
 final = rd(R, 'focom.exe')
 EXE_STOCK_MD5 = md5(stock)
 EXE_FINAL_MD5 = md5(final)
-assert len(stock) == 0x4B7000 and len(final) == 0x4FA000, 'unexpected exe sizes'
+assert len(stock) == 0x4B7000 and len(final) == 0x4FB000, 'unexpected exe sizes'
 
-SEC = {'movement': (0x4B7000, 0x41000, 0x95F000), 'saves': (0x4F8000, 0x1000, 0x9A0000), 'menus': (0x4F9000, 0x1000, 0x9A1000)}
+SEC = {'movement': (0x4B7000, 0x41000, 0x95F000), 'saves': (0x4F8000, 0x1000, 0x9A0000), 'menus': (0x4F9000, 0x1000, 0x9A1000), 'bhci': (0x4FA000, 0x1000, 0x9A2000)}
 # aspect-dependent floats: written by the installer, so they are not in any group
 ASPECT_3D = 0x3C2E04      # 0.75 = (4/3) / aspect
 ASPECT_2D = 0x4F9054      # 1.50 = 2 x the above
 assert struct.unpack_from('<f', final, ASPECT_3D)[0] == 0.75
+ASPECT_HUD = 0x4FA2F4     # 0.75 = (4/3) / aspect, the BHCI squeeze
 assert struct.unpack_from('<f', final, ASPECT_2D)[0] == 1.5
+assert struct.unpack_from('<f', final, ASPECT_HUD)[0] == 0.75
 
 # which option owns each changed range in the stock part of the exe: (first, last, group)
 OWNERS = [
-    (0x0F6, 0x0F6, 'common'), (0x141, 0x142, 'common'), (0x288, 0x2FF, 'common'),   # section count, SizeOfImage, section table
+    (0x0F6, 0x0F6, 'common'), (0x141, 0x142, 'common'), (0x288, 0x327, 'common'),   # section count, SizeOfImage, section table
     (0x1F0, 0x1F1, 'widescreen'), (0x3715B1, 0x3715B8, 'widescreen'), (0x3846A1, 0x3846C8, 'widescreen'), (0x3C2D70, 0x3C2FFF, 'widescreen'),
     (0x237, 0x237, 'saves'), (0x27A2CA, 0x27A2D0, 'saves'), (0x28A7B0, 0x28A7B4, 'saves'), (0x28A7D0, 0x28A7D4, 'saves'),
     (0x28A8F0, 0x28A8F5, 'saves'), (0x28AA90, 0x28AA95, 'saves'), (0x28AC40, 0x28AC45, 'saves'),
     (0x175EC0, 0x175EC7, 'menus'), (0x3716D6, 0x3716DB, 'menus'),
+    (0x34FD10, 0x34FD14, 'bhci'), (0x3714D0, 0x3714D4, 'bhci'), (0x371640, 0x371644, 'bhci'),
     (0x190ACE, 0x190AD0, 'movement'), (0x1923D5, 0x1923D9, 'movement'), (0x193F9F, 0x193FA5, 'movement'), (0x2A4470, 0x2A4476, 'movement'),
     (0x2A48A0, 0x2A4930, 'movement'), (0x2A4A15, 0x2A4A1D, 'movement'), (0x2A4AA2, 0x2A4AAB, 'movement'), (0x2A4C8E, 0x2A4C94, 'movement'),
 ]
@@ -70,7 +73,7 @@ def owner(off):
             return g
     raise SystemExit('exe change at file offset %X has no owner - new patch? Update OWNERS.' % off)
 
-groups = {k: [] for k in ('common', 'widescreen', 'menus', 'movement', 'saves')}
+groups = {k: [] for k in ('common', 'widescreen', 'menus', 'movement', 'saves', 'bhci')}
 for s, l in runs(stock, final[:len(stock)]):
     cur_g, cur_s = None, None
     for i in range(s, s + l):
@@ -87,11 +90,13 @@ for s, l in runs(stock, final[:len(stock)]):
 for name, (off, size, va) in SEC.items():
     body = final[off:off + size]
     for s, l in runs(bytes(len(body)), body, off, gap=16):
-        if s <= ASPECT_2D < s + l:       # split the float out
-            if ASPECT_2D > s:
-                groups[name].append((s, final[s:ASPECT_2D]))
-            if s + l > ASPECT_2D + 4:
-                groups[name].append((ASPECT_2D + 4, final[ASPECT_2D + 4:s + l]))
+        cut = [a for a in (ASPECT_2D, ASPECT_HUD) if s <= a < s + l]
+        if cut:                          # split the float out
+            a = cut[0]
+            if a > s:
+                groups[name].append((s, final[s:a]))
+            if s + l > a + 4:
+                groups[name].append((a + 4, final[a + 4:s + l]))
         else:
             groups[name].append((s, final[s:s + l]))
 for g in groups.values():
@@ -110,7 +115,9 @@ img[ASPECT_3D:ASPECT_3D + 4] = struct.pack('<f', 0.75)
 assert bytes(img) == ws, 'widescreen group differs from the tested widescreen exe'
 
 # independence: no option's code may reach into another option's code
-RANGES = {'movement': (0x95F000, 0x9A0000), 'saves': (0x9A0000, 0x9A1000), 'menus': (0x9A1000, 0x9A2000), 'widescreen': (0x7C2D70, 0x7C3000)}
+RANGES = {'movement': (0x95F000, 0x9A0000), 'saves': (0x9A0000, 0x9A1000), 'menus': (0x9A1000, 0x9A2000), 'bhci': (0x9A2000, 0x9A3000), 'widescreen': (0x7C2D70, 0x7C3000)}
+# the one allowed link: bhci reads the menus patch's last_sim (so the installer makes bhci need menus)
+ALLOWED = {('bhci', 0x9A1058)}
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 md = Cs(CS_ARCH_X86, CS_MODE_32)
 md.skipdata = True
@@ -129,8 +136,10 @@ def references(name):
                     except ValueError:
                         pass
     return out
-for name in ('movement', 'saves', 'menus', 'widescreen'):
+for name in ('movement', 'saves', 'menus', 'bhci', 'widescreen'):
     for addr, t in references(name):
+        if (name, t) in ALLOWED:
+            continue
         for other, (a, b) in RANGES.items():
             if other != name and a <= t < b:
                 # a hook in .text jumping into its own section is the group's own range, so anything here is a real link
@@ -246,12 +255,12 @@ lines = ['// Generated by gen.py - do not edit.', 'static class PatchData {',
          '    public const string BaseRpkMd5 = "%s";' % BASE_MD5,
          '    public const long BaseRpkSize = %d;' % base_size,
          '    public const int ExeFinalSize = 0x%X;' % len(final),
-         '    public const int Aspect3D = 0x%X, Aspect2D = 0x%X;' % (ASPECT_3D, ASPECT_2D),
+         '    public const int Aspect3D = 0x%X, Aspect2D = 0x%X, AspectHud = 0x%X;' % (ASPECT_3D, ASPECT_2D, ASPECT_HUD),
          '    public const int RpkInsertAt = 0x%X;' % ins_at,
          '    static Run R(int o, string hex) { return new Run(o, Hex(hex)); }',
          '    public static byte[] Hex(string h) { var b = new byte[h.Length / 2]; for (int i = 0; i < b.Length; i++) b[i] = System.Convert.ToByte(h.Substring(i * 2, 2), 16); return b; }',
          '    public static readonly Patch[] Groups = {']
-for k in ('common', 'widescreen', 'menus', 'movement', 'saves'):
+for k in ('common', 'widescreen', 'menus', 'movement', 'saves', 'bhci'):
     lines.append(cs_group(k, 'exe', groups[k]))
 lines.append(cs_group('mines', 'rpk', mines))
 lines.append(cs_group('saves', 'rpk', saves_r))
@@ -280,17 +289,18 @@ with open(os.path.join(HERE, '..', 'dist', 'PATCHES.txt'), 'w', newline='\r\n') 
     w('forcecommand.rpk   original MD5 %s   (patched in place, %d bytes in total)' % (BASE_MD5, sum(len(a) for _, a, _ in bld)))
     w()
     w('Offsets are file offsets. Long runs are shortened here; the installer holds them in full.')
-    w('Aspect floats in focom.exe: %X = (4/3)/aspect, %X = 2 x that.' % (ASPECT_3D, ASPECT_2D))
+    w('Aspect floats in focom.exe: %X = (4/3)/aspect, %X = 2 x that, %X = (4/3)/aspect again (HUD squeeze).' % (ASPECT_3D, ASPECT_2D, ASPECT_HUD))
     def dump(title, rs):
         w()
         w(title + ' (%d runs, %d bytes)' % (len(rs), sum(len(b) for _, b in rs)))
         for o, b in rs:
             w('  %08X  %5d  %s%s' % (o, len(b), b[:24].hex(), '...' if len(b) > 24 else ''))
-    dump('focom.exe - section headers (any of movement / save list / menus)', groups['common'])
+    dump('focom.exe - section headers (any of movement / save list / menus / HUD contents)', groups['common'])
     dump('focom.exe - widescreen', groups['widescreen'])
     dump('focom.exe - menus (.fcmn)', groups['menus'])
     dump('focom.exe - movement (.fcmv)', groups['movement'])
     dump('focom.exe - save list (.fcsv)', groups['saves'])
+    dump('focom.exe - unstretched HUD contents (.fcbh)', groups['bhci'])
     dump('fcv1p1.rpk - mines', mines)
     dump('fcv1p1.rpk - save list scripts', saves_r)
     dump('fcv1p1.rpk - AI (offsets in the original file; the directory entry moves down when the object is inserted)', ai)

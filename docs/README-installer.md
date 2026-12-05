@@ -8,8 +8,9 @@ can change or remove any option later.
 
 | Option | What it does | Status |
 |---|---|---|
-| **Widescreen 3D view** | The game only knows 4:3 screen modes. dgVoodoo is told to render at your real resolution, so the picture is sharp and fills the screen, and the 3D view is corrected so units and terrain keep their proper shape. You see more of the battlefield at the sides. The in-mission HUD is still stretched sideways (see below). | Tested at 1920x1080. Other aspect ratios use the same calculation but haven't been played |
+| **Widescreen 3D view** | The game only knows 4:3 screen modes. dgVoodoo is told to render at your real resolution, so the picture is sharp and fills the screen, and the 3D view is corrected so units and terrain keep their proper shape. You see more of the battlefield at the sides. The in-mission HUD panel stays stretched across the screen (see the next options). | Tested at 1920x1080. Other aspect ratios use the same calculation but haven't been played |
 | **Keep menus in 4:3** | Without this, the front-end menus and the Esc/Save/Load screens are spread across the wide screen, so text and pictures drift out of their frames. Everything 2D is now drawn at 4:3 unless a mission is actually running. Needs the widescreen option. | Tested at 1920x1080 |
+| **Unstretched HUD pictures and text** | With the widescreen view, the in-mission HUD panel is stretched sideways, so the unit portraits, icons, order buttons and text in its boxes look squashed. While a mission runs, each of those is drawn at its proper width in the middle of its own spot. The panel's frame still spans the screen, and the minimap, health bars and MAP / SCORE tabs are unchanged. Click areas don't move. Needs Keep menus in 4:3. | Tested at 1920x1080 |
 | **Fix Rebel mines doing no damage** | The official 1.1 update broke the Rebel mine: it homes in on a target variable that nothing ever sets, so it stays where it is and explodes out of range. The mine now homes in on the unit that triggered it, as in version 1.0. | Tested |
 | **Scrolling save list** | The game has 32 save slots, but its Save and Load screens can only show 9, so later saves can't be reached. The lists now scroll with the mouse wheel, Up/Down or PgUp/PgDn, on the in-game screens and the main menu's Load Saved screen. | Tested |
 | **Better unit movement around buildings** | Big units wobble, weave and take long detours next to buildings, or drive through them. Steering no longer overshoots. Vehicles route around the real outline of most Rebel and Imperial buildings rather than a big circle, and stop at the edge if ordered into one. Infantry still walk in and out, aircraft fly over, vehicles no longer veer away from landers high above them, and turrets can still be placed right next to buildings. | Tested in both campaigns |
@@ -26,9 +27,10 @@ are checked to build correctly and load in Windows, but they haven't been played
 - **Saved games:** saves made with a different set of options may not load, so finish your current
   mission before you change them. Your campaign progress isn't affected. The 1.1 update itself doesn't
   load saves from version 1.0.
-- **HUD:** the in-mission HUD is still stretched on a wide screen. It's made of 3D meshes in the
-  game's data and shares its camera with the menus, so it can't be squeezed separately. It does
-  squeeze while the Esc menu is open. The mouse and click areas line up with it either way.
+- **HUD:** the in-mission HUD panel's frame stays stretched on a wide screen, and the mouse and click
+  areas line up with it. The Unstretched HUD option fixes the pictures and text inside it; the
+  minimap is left stretched because clicks on it map straight to the battlefield. The whole HUD
+  squeezes to 4:3 while the Esc menu is open.
 - **Movement limits:** a big vehicle can clip a building's corner slightly, and mission-specific
   buildings still use the original circles.
 

@@ -116,14 +116,20 @@ class InstallerForm : Form {
             "dgVoodoo is told to render at your real resolution, so the picture is sharp and fills the screen, and the 3D view " +
             "is corrected so units and terrain keep their proper shape. You see more of the battlefield at the sides.\r\n\r\n" +
             "Sets ScalingMode and the [DirectX] Resolution in dgVoodoo.conf (your old file is kept as dgVoodoo_original.conf).\r\n\r\n" +
-            "Known limit: the in-mission HUD is still stretched sideways. It's made of 3D meshes stored in the game's data, " +
-            "so it can't be squeezed separately. The mouse and its click areas line up with it.\r\n\r\n" +
+            "The in-mission HUD panel stays stretched across the screen; the mouse and its click areas line up with it. " +
+            "The option below puts the pictures and text inside its boxes back in shape.\r\n\r\n" +
             "Status: tested at 1920x1080. Other aspect ratios use the same calculation but haven't been played.");
         Check(g1, "menus", "Keep menus in 4:3", new[] { "exe", "conf" },
             "Without this, the front-end menus and the Esc/Save/Load screens are spread across the wide screen, so text and " +
             "pictures drift out of their frames.\r\n\r\n" +
             "Everything 2D is now drawn at 4:3 unless a mission is actually running, so menus line up. Missions are unchanged. " +
             "The HUD also squeezes for the moment the Esc menu is open.\r\n\r\nNeeds Widescreen 3D view.\r\n\r\nStatus: tested at 1920x1080.");
+        Check(g1, "bhci", "Unstretched HUD pictures and text", new[] { "exe", "conf" },
+            "With the widescreen view, the in-mission HUD panel at the bottom is stretched sideways, so the unit portraits, " +
+            "icons, order buttons and text inside its boxes look squashed.\r\n\r\n" +
+            "While a mission runs, each of those is drawn at its proper width in the middle of its own spot. The panel's frame " +
+            "still spans the screen, and the minimap, health bars and MAP / SCORE tabs are unchanged. Click areas don't move.\r\n\r\n" +
+            "Needs Keep menus in 4:3 (it uses that option's check for a running mission).\r\n\r\nStatus: tested at 1920x1080.");
         var rr = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = new Padding(0, 2, 0, 0) };
         rr.Controls.Add(new Label { Text = "Your screen resolution:", AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
         res.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -167,10 +173,14 @@ class InstallerForm : Form {
             "This changes 13 bytes of the large forcecommand.rpk in place, so that file needs no backup: the installer puts the " +
             "bytes back when you untick this or restore the game.\r\n\r\nStatus: tested.");
         Opt("widescreen").Box.CheckedChanged += (s, e) => {
-            if (!Opt("widescreen").Box.Checked) Set("menus", false);
+            if (!Opt("widescreen").Box.Checked) { Set("menus", false); Set("bhci", false); }
             res.Enabled = Opt("widescreen").Box.Checked && Opt("widescreen").Box.Enabled;
         };
-        Opt("menus").Box.CheckedChanged += (s, e) => { if (Opt("menus").Box.Checked && Opt("widescreen").Box.Enabled) Set("widescreen", true); };
+        Opt("menus").Box.CheckedChanged += (s, e) => {
+            if (Opt("menus").Box.Checked && Opt("widescreen").Box.Enabled) Set("widescreen", true);
+            if (!Opt("menus").Box.Checked) Set("bhci", false);
+        };
+        Opt("bhci").Box.CheckedChanged += (s, e) => { if (Opt("bhci").Box.Checked && Opt("menus").Box.Enabled) Set("menus", true); };
 
         info.Multiline = true; info.ReadOnly = true; info.ScrollBars = ScrollBars.Vertical;
         info.Size = new Size(640, 190); info.BackColor = SystemColors.Info;
@@ -435,12 +445,12 @@ class InstallerForm : Form {
     // ---- building
 
     byte[] BuildExe(List<string> applied) {
-        bool sections = On("menus") || On("movement") || On("saves");
+        bool sections = On("menus") || On("movement") || On("saves") || On("bhci");
         int size = sections ? PatchData.ExeFinalSize : exeBase.Length;
         var img = new byte[size];
         Buffer.BlockCopy(exeBase, 0, img, 0, exeBase.Length);
         if (sections) Apply(img, PatchFor("common", "exe"));
-        foreach (var k in new[] { "widescreen", "menus", "movement", "saves" }) {
+        foreach (var k in new[] { "widescreen", "menus", "movement", "saves", "bhci" }) {
             if (!On(k)) continue;
             Apply(img, PatchFor(k, "exe"));
             applied.Add(Opt(k).Title);
@@ -452,6 +462,7 @@ class InstallerForm : Form {
             if (r[0] * 9 == r[1] * 16) k = 0.75f;
             Buffer.BlockCopy(BitConverter.GetBytes(k), 0, img, PatchData.Aspect3D, 4);
             if (On("menus")) Buffer.BlockCopy(BitConverter.GetBytes(2f * k), 0, img, PatchData.Aspect2D, 4);
+            if (On("bhci")) Buffer.BlockCopy(BitConverter.GetBytes(k), 0, img, PatchData.AspectHud, 4);
         }
         return img;
     }

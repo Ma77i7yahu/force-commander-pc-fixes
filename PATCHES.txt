@@ -1,15 +1,15 @@
 Star Wars: Force Commander mod patches - technical listing
 
-focom.exe          original MD5 3159ffe0cffc10f895e00c461503af6b   all options (16:9) f7a18e53bca4aba4da3cc75265510870
+focom.exe          original MD5 3159ffe0cffc10f895e00c461503af6b   all options (16:9) 6db472d307d5f225ca5efcb4c90b3202
 fcv1p1.rpk         original MD5 b587a80ab1c5e4b05855d3d4c7cc6524   all options        338efe4e1a345555de43cc640d1432d3
 forcecommand.rpk   original MD5 cef2423da209f63c74157274a057bf54   (patched in place, 13 bytes in total)
 
 Offsets are file offsets. Long runs are shortened here; the installer holds them in full.
-Aspect floats in focom.exe: 3C2E04 = (4/3)/aspect, 4F9054 = 2 x that.
+Aspect floats in focom.exe: 3C2E04 = (4/3)/aspect, 4F9054 = 2 x that, 4FA2F4 = (4/3)/aspect again (HUD squeeze).
 
-focom.exe - section headers (any of movement / save list / menus) (21 runs, 43 bytes)
-  000000F6      1  07
-  00000141      2  205a
+focom.exe - section headers (any of movement / save list / menus / HUD contents) (27 runs, 56 bytes)
+  000000F6      1  08
+  00000141      2  305a
   00000288      5  2e66636d76
   00000291      2  1004
   00000295      2  f055
@@ -28,7 +28,13 @@ focom.exe - section headers (any of movement / save list / menus) (21 runs, 43 b
   000002E9      1  10
   000002ED      2  904f
   000002FC      1  60
-  000002FF      1  e0
+  000002FF      6  e02e66636268
+  00000309      1  10
+  0000030D      2  205a
+  00000311      1  10
+  00000315      2  a04f
+  00000324      1  60
+  00000327      1  e0
 
 focom.exe - widescreen (38 runs, 478 bytes)
   000001F0      2  0020
@@ -110,6 +116,13 @@ focom.exe - save list (.fcsv) (12 runs, 768 bytes)
   0028AC45      1  90
   004F8000    732  833dec029a00007514a1ec337c00a3ec029a00c705ec337c...
   004F82FC      3  908d76
+
+focom.exe - unstretched HUD contents (.fcbh) (5 runs, 862 bytes)
+  0034FD10      5  e915232500
+  003714D0      5  e9400b2300
+  00371640      5  e9bb092300
+  004FA000    756  c70558239a000200000083ec4889ca6845167700c3c70558...
+  004FA2F8     91  004053440040a6440000f54400803b450000484500c0b744...
 
 fcv1p1.rpk - mines (4 runs, 4 bytes)
   0055DEDF      1  12
